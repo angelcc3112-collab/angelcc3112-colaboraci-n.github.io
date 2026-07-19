@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+<title>BetAware</title>
+<meta name="theme-color" content="#16241F" />
+<link rel="manifest" href="manifest.json" />
+<link rel="apple-touch-icon" href="icon-192.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="BetAware" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/tabler-icons/2.47.0/iconfont/tabler-icons.min.css" />
+<style>
+  html,body{margin:0;padding:0;background:#EDE7D8;min-height:100vh;}
+  .ba-root * { box-sizing: border-box; }
+  .ba-root { font-family:'Inter',sans-serif; }
+  .ba-display { font-family:'Fraunces',serif; }
+  .ba-mono { font-family:'JetBrains Mono',monospace; }
+  .ba-btn{cursor:pointer;border:none;transition:transform .12s ease;}
+  .ba-btn:active{transform:scale(.97);}
+  .ba-fade{animation:baFade .35s ease both;}
+  @keyframes baFade{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:translateY(0);}}
+  .ba-scroll::-webkit-scrollbar{width:0;}
+  .ba-nav-btn{display:flex;flex-direction:column;align-items:center;gap:3px;background:none;flex:1;padding:6px 0;border:none;}
+  #root{display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px 0;}
+  @media (max-width:420px){ #root{padding:0;} }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+<script type="text/babel" data-presets="react">
+const { useState, useEffect } = React;
+
+const T = {
+  ink:"#123B2E", paper:"#FBF3E7", card:"#FFFFFF",
+  moss:"#2E8B65", mossDark:"#1F6249", dawn:"#F2793B", dawnSoft:"#FFC169", coral:"#FF6B5B",
+  brick:"#D65A5A", slate:"#5B6B66", line:"#ECD9BE",
+};
+
+function Icon({ name, size = 18, color = "currentColor" }) {
+  return <i className={"ti ti-" + name} style={{ fontSize: size, color, lineHeight: 1 }} aria-hidden="true" />;
+}
+
+function TopArc({ streak, goal = 30 }) {
+  const pct = Math.min(streak / goal, 1);
+  const r = 74, c = 2 * Math.PI * r;
+  return (
+    <div style={{ position:"relative", width:176, height:176, margin:"0 auto" }}>
+      <svg width="176" height="176" viewBox="0 0 176 176">
+        <defs>
+          <linearGradient id="arcGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor={T.dawn} />
+            <stop offset="100%" stopColor={T.coral} />
+          </linearGradient>
+        </defs>
+        <circle cx="88" cy="88" r={r} fill="none" stroke={T.line} strokeWidth="10" />
+        <circle cx="88" cy="88" r={r} fill="none" stroke="url(#arcGrad)" strokeWidth="10" strokeLinecap="round"
+          strokeDasharray={c} strokeDashoffset={c*(1-pct)} transform="rotate(-90 88 88)"
+          style={{ transition:"stroke-dashoffset 1s ease" }} />
+      </svg>
+      <div style={{ position:"absolute", inset:0, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center" }}>
+        <Icon name="sunrise" size={18} color={T.dawn} />
+        <div className="ba-mono" style={{ fontSize:34, fontWeight:700, color:T.ink, lineHeight:1.1, marginTop:4 }}>{streak}</div>
+        <div style={{ fontSize:11, color:T.slate, marginTop:2, textAlign:"center", lineHeight:1.3 }}>días sin<br/>apostar</div>
+      </div>
+    </div>
+  );
+}
+
+function StatusBar() {
+  return (
+    <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"10px 20px 0", fontSize:12, color:T.ink, fontWeight:600 }}>
+      <span>9:41</span>
+      <span style={{ width:14, height:8, border:"1px solid " + T.ink, borderRadius:2 }} />
+    </div>
+  );
+}
+
+function BottomNav({ screen, go }) {
+  const items = [
+    { id:"inicio", label:"Inicio", icon:"home" },
+    { id:"autoeval", label:"Evaluar", icon:"clipboard-list" },
+    { id:"recursos", label:"Recursos", icon:"book" },
+    { id:"perfil", label:"Perfil", icon:"user" },
+  ];
+  return (
+    <div style={{ display:"flex", borderTop:"1px solid " + T.line, background:T.paper, padding:"8px 4px calc(env(safe-area-inset-bottom,10px))" }}>
+      {items.map(({id,label,icon}) => {
+        const active = screen === id;
+        return (
+          <button key={id} className="ba-nav-btn ba-btn" onClick={() => go(id)} aria-label={label}>
+            <Icon name={icon} size={20} color={active ? T.moss : T.slate} />
+            <span style={{ fontSize:10, color:active ? T.moss : T.slate, fontWeight:active?700:500 }}>{label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function ScreenHeader({ title, onHelp }) {
+  return (
+    <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"18px 20px 10px" }}>
+      <h1 className="ba-display" style={{ fontSize:22, fontWeight:600, color:T.ink, margin:0 }}>{title}</h1>
+      {onHelp && <button className="ba-btn" onClick={onHelp} aria-label="Ayuda" style={{ background:"none" }}><Icon name="help-circle" size={20} color={T.slate} /></button>}
+    </div>
+  );
+}
+
+function SplashScreen({ onNext }) {
+  const [show, setShow] = useState(false);
+  useEffect(() => { const t = setTimeout(()=>setShow(true),150); return ()=>clearTimeout(t); }, []);
+  const dots = [
+    { x:"12%", y:"12%", s:3 }, { x:"80%", y:"9%", s:2 }, { x:"90%", y:"20%", s:4 },
+    { x:"22%", y:"24%", s:2 }, { x:"66%", y:"14%", s:3 }, { x:"42%", y:"7%", s:2 },
+    { x:"8%", y:"30%", s:2 }, { x:"92%", y:"34%", s:3 }, { x:"50%", y:"5%", s:2 },
+  ];
+  return (
+    <div style={{ height:"100%", position:"relative", overflow:"hidden",
+      background:"linear-gradient(180deg," + T.ink + " 0%," + T.ink + " 58%, #2A4A3B 100%)",
+      display:"flex", flexDirection:"column", alignItems:"center" }}>
+      {dots.map((d,i) => (
+        <span key={i} style={{ position:"absolute", left:d.x, top:d.y, width:d.s, height:d.s, borderRadius:"50%", background:T.dawnSoft, opacity:0.55 }} />
+      ))}
+      <div style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", gap:20, padding:"0 32px" }}>
+        <div className="ba-fade" style={{ width:108, height:108, borderRadius:"50%",
+          background:"radial-gradient(circle," + T.dawnSoft + "," + T.dawn + " 55%," + T.coral + ")",
+          opacity: show?1:0, transform: show?"scale(1)":"scale(0.7)", transition:"all 1s cubic-bezier(.2,.8,.2,1)" }} />
+        <div style={{ textAlign:"center" }}>
+          <h1 className="ba-display" style={{ color:T.paper, fontSize:34, fontWeight:600, margin:"0 0 8px" }}>BetAware</h1>
+          <p style={{ color:"#B9C4BE", fontSize:13, letterSpacing:0.4, margin:0 }}>un paso por día, sin apuestas</p>
+        </div>
+      </div>
+      <button className="ba-btn ba-fade" onClick={onNext} style={{ background:"linear-gradient(135deg," + T.dawn + "," + T.coral + ")", color:"#fff", fontWeight:700, fontSize:14, padding:"13px 34px", borderRadius:30, marginBottom:56 }}>Comenzar</button>
+    </div>
+  );
+}
+
+function AuthField({ icon, ...props }) {
+  return (
+    <div style={{ display:"flex", alignItems:"center", gap:10, background:T.card, border:"1px solid " + T.line, borderRadius:12, padding:"12px 14px", marginBottom:12 }}>
+      <Icon name={icon} size={17} color={T.slate} />
+      <input {...props} style={{ border:"none", outline:"none", flex:1, fontSize:14, background:"transparent", color:T.ink, fontFamily:"Inter,sans-serif" }} />
+    </div>
+  );
+}
+
+function LoginScreen({ onLogin, goRegistro }) {
+  const [showPw, setShowPw] = useState(false);
+  return (
+    <div className="ba-fade" style={{ height:"100%", background:T.paper, display:"flex", flexDirection:"column", padding:"56px 24px 24px" }}>
+      <h1 className="ba-display" style={{ fontSize:26, color:T.ink, margin:"0 0 4px" }}>Bienvenido de vuelta</h1>
+      <p style={{ fontSize:13, color:T.slate, margin:"0 0 28px" }}>Tu progreso te está esperando.</p>
+      <AuthField icon="mail" placeholder="correo@ejemplo.com" type="email" />
+      <div style={{ position:"relative" }}>
+        <AuthField icon="lock" placeholder="Contraseña" type={showPw?"text":"password"} />
+        <button className="ba-btn" onClick={()=>setShowPw(s=>!s)} style={{ position:"absolute", right:14, top:12, background:"none" }} aria-label="Mostrar contraseña">
+          <Icon name={showPw?"eye-off":"eye"} size={16} color={T.slate} />
+        </button>
+      </div>
+      <button className="ba-btn" onClick={onLogin} style={{ background:T.moss, color:"#fff", fontWeight:700, fontSize:14, padding:"14px", borderRadius:12, marginTop:8 }}>Ingresar</button>
+      <div style={{ flex:1 }} />
+      <p style={{ textAlign:"center", fontSize:13, color:T.slate }}>
+        ¿No tienes cuenta? <span onClick={goRegistro} style={{ color:T.moss, fontWeight:700, cursor:"pointer" }}>Regístrate</span>
+      </p>
+    </div>
+  );
+}
+
+function RegistroScreen({ onRegister, goLogin }) {
+  const [name, setName] = useState("");
+  return (
+    <div className="ba-fade" style={{ height:"100%", background:T.paper, display:"flex", flexDirection:"column", padding:"56px 24px 24px" }}>
+      <button className="ba-btn" onClick={goLogin} style={{ background:"none", alignSelf:"flex-start", marginBottom:12 }}><Icon name="chevron-left" size={20} color={T.slate} /></button>
+      <h1 className="ba-display" style={{ fontSize:26, color:T.ink, margin:"0 0 4px" }}>Crea tu cuenta</h1>
+      <p style={{ fontSize:13, color:T.slate, margin:"0 0 28px" }}>Un espacio privado, solo para ti.</p>
+      <AuthField icon="user" placeholder="Tu nombre" value={name} onChange={e=>setName(e.target.value)} />
+      <AuthField icon="mail" placeholder="correo@ejemplo.com" type="email" />
+      <AuthField icon="lock" placeholder="Contraseña" type="password" />
+      <button className="ba-btn" onClick={()=>onRegister(name.trim() || "Ángel")} style={{ background:T.moss, color:"#fff", fontWeight:700, fontSize:14, padding:"14px", borderRadius:12, marginTop:8 }}>Crear cuenta</button>
+    </div>
+  );
+}
+
+const MOODS = [
+  { id:"bien", label:"Bien", icon:"mood-smile", color:T.moss, msg:"Qué bueno leer eso. Aprovecha este ánimo: anota una cosa que te ayudó hoy, así la reconoces la próxima vez que sea difícil." },
+  { id:"regular", label:"Regular", icon:"mood-neutral", color:T.dawn, msg:"Los días regulares también cuentan como días ganados. Prueba esto: nombra 3 cosas que ves, 2 que escuchas y 1 que sientes ahora mismo." },
+  { id:"mal", label:"Mal", icon:"mood-sad", color:T.brick, msg:"Gracias por decírmelo, no es fácil. Vamos a bajar la intensidad un momento con un ejercicio de respiración antes de seguir." },
+];
+
+function BreathingMini() {
+  const [phase, setPhase] = useState(0);
+  const [running, setRunning] = useState(false);
+  const labels = ["Inhala","Sostén","Exhala"];
+  const durations = [4000,7000,8000];
+  useEffect(() => {
+    if (!running) return;
+    const t = setTimeout(()=>setPhase(p=>(p+1)%3), durations[phase]);
+    return () => clearTimeout(t);
+  }, [running, phase]);
+  const scale = phase===0?1.15:phase===1?1.15:0.85;
+  return (
+    <div style={{ display:"flex", flexDirection:"column", alignItems:"center", padding:"14px 0 4px" }}>
+      <div style={{ width:64, height:64, borderRadius:"50%", background:T.dawnSoft, display:"flex", alignItems:"center", justifyContent:"center",
+        transform:"scale(" + (running?scale:1) + ")", transition:"transform 3.8s ease-in-out" }}>
+        <Icon name="wind" size={22} color={T.ink} />
+      </div>
+      <p style={{ fontSize:12, color:T.slate, margin:"10px 0 10px", fontWeight:600 }}>{running?labels[phase]:"Respiración 4-7-8"}</p>
+      <button className="ba-btn" onClick={()=>{setPhase(0);setRunning(r=>!r);}} style={{ background:running?T.line:T.dawn, color:T.ink, fontSize:12, fontWeight:700, padding:"8px 18px", borderRadius:20 }}>
+        {running?"Detener":"Comenzar"}
+      </button>
+    </div>
+  );
+}
+
+function InicioScreen({ name, streak, moodToday, setMoodToday, registered, onRegistrar, goHelp }) {
+  const mood = MOODS.find(m => m.id === moodToday);
+  return (
+    <div className="ba-fade ba-scroll" style={{ height:"100%", background:T.paper, overflowY:"auto" }}>
+      <ScreenHeader title={"Hola, " + name} onHelp={goHelp} />
+      <div style={{ width:28, height:3, borderRadius:2, background:"linear-gradient(90deg," + T.dawn + "," + T.coral + ")", margin:"-6px 20px 16px" }} />
+      <div style={{ padding:"6px 20px 24px", position:"relative" }}>
+        <div style={{ position:"absolute", top:-8, left:"50%", transform:"translateX(-50%)", width:220, height:220, borderRadius:"50%",
+          background:"radial-gradient(circle," + T.dawnSoft + "44, transparent 70%)", pointerEvents:"none" }} />
+        <TopArc streak={streak} />
+        <div style={{ background:T.card, border:"1px solid " + T.line, borderRadius:16, padding:"16px 18px", marginTop:24, position:"relative", overflow:"hidden" }}>
+          <div style={{ position:"absolute", top:0, left:0, right:0, height:3, background:"linear-gradient(90deg," + T.moss + "," + T.dawn + ")" }} />
+          <p style={{ fontSize:13, color:T.ink, fontWeight:600, margin:"0 0 12px" }}>¿Cómo te sientes hoy?</p>
+          <div style={{ display:"flex", gap:10 }}>
+            {MOODS.map(({id,label,icon,color}) => {
+              const active = moodToday === id;
+              return (
+                <button key={id} className="ba-btn" onClick={()=>setMoodToday(id)} style={{
+                  flex:1, display:"flex", flexDirection:"column", alignItems:"center", gap:5, padding:"10px 0", borderRadius:12,
+                  background: active ? color : T.paper, border:"1px solid " + (active?color:T.line) }}>
+                  <Icon name={icon} size={20} color={active?"#fff":color} />
+                  <span style={{ fontSize:11, color: active?"#fff":T.ink, fontWeight:active?700:500 }}>{label}</span>
+                </button>
+              );
+            })}
+          </div>
+          {mood && (
+            <div className="ba-fade" style={{ marginTop:14, paddingTop:14, borderTop:"1px solid " + T.line }}>
+              <p style={{ fontSize:12.5, color:T.slate, lineHeight:1.55, margin:0 }}>{mood.msg}</p>
+              {mood.id === "mal" && <BreathingMini />}
+            </div>
+          )}
+        </div>
+        <button className="ba-btn" onClick={onRegistrar} disabled={registered} style={{
+          width:"100%", marginTop:16, padding:"14px", borderRadius:12, fontWeight:700, fontSize:14,
+          background: registered?T.line:T.moss, color: registered?T.slate:"#fff",
+          display:"flex", alignItems:"center", justifyContent:"center", gap:8 }}>
+          {registered ? <><Icon name="check" size={16} /> Día registrado</> : "Registrar hoy"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+const AUTOEVAL_Q = [
+  "Pensé en apostar más veces de las que quisiera reconocer.",
+  "Sentí impulso o urgencia de apostar en algún momento.",
+  "Evité contarle a alguien cercano lo que sentía sobre apostar.",
+  "Usé (o pensé en usar) apostar para escapar de un mal momento.",
+];
+const AUTOEVAL_OPTS = ["Nunca","A veces","Frecuente","Siempre"];
+
+function AutoevalScreen({ goHelp }) {
+  const [answers, setAnswers] = useState(Array(AUTOEVAL_Q.length).fill(null));
+  const [done, setDone] = useState(false);
+  const answered = answers.every(a => a !== null);
+  const score = answers.reduce((s,a) => s + (a ?? 0), 0);
+  const result = score<=2
+    ? { title:"Semana estable", text:"Tus respuestas reflejan una semana con poco impulso hacia el juego. Sigue registrando tus días, eso refuerza el hábito." }
+    : score<=6
+    ? { title:"Semana con algo de tensión", text:"Parece que hubo momentos más desafiantes. No es un diagnóstico, es una invitación a prestarte atención y usar los recursos de la app." }
+    : { title:"Semana difícil", text:"Tus respuestas sugieren bastante tensión esta semana. Esto no reemplaza una evaluación profesional: considera conversar con un psicólogo o alguien de confianza." };
+
+  if (done) {
+    return (
+      <div className="ba-fade" style={{ height:"100%", background:T.paper, overflowY:"auto" }}>
+        <ScreenHeader title="Tu reflexión" onHelp={goHelp} />
+        <div style={{ padding:"6px 20px 24px" }}>
+          <div style={{ background:T.card, border:"1px solid " + T.line, borderRadius:16, padding:18, position:"relative", overflow:"hidden" }}>
+            <div style={{ position:"absolute", top:0, left:0, right:0, height:3, background:"linear-gradient(90deg," + T.dawn + "," + T.coral + ")" }} />
+            <div style={{ position:"absolute", top:14, right:16, display:"flex", gap:5 }}>
+              <span style={{ width:4, height:4, borderRadius:"50%", background:T.dawnSoft }} />
+              <span style={{ width:4, height:4, borderRadius:"50%", background:T.dawn }} />
+              <span style={{ width:4, height:4, borderRadius:"50%", background:T.coral }} />
+            </div>
+            <Icon name="sparkles" size={20} color={T.dawn} />
+            <h3 className="ba-display" style={{ fontSize:17, margin:"10px 0 6px", color:T.ink }}>{result.title}</h3>
+            <p style={{ fontSize:13, color:T.slate, lineHeight:1.6, margin:0 }}>{result.text}</p>
+          </div>
+          <button className="ba-btn" onClick={()=>{setAnswers(Array(AUTOEVAL_Q.length).fill(null));setDone(false);}} style={{
+            width:"100%", marginTop:14, padding:13, borderRadius:12, background:T.paper, border:"1px solid " + T.line, color:T.ink, fontWeight:700, fontSize:13 }}>
+            Volver a evaluar
+          </button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="ba-fade ba-scroll" style={{ height:"100%", background:T.paper, overflowY:"auto" }}>
+      <ScreenHeader title="Autoevaluación" onHelp={goHelp} />
+      <p style={{ fontSize:12.5, color:T.slate, padding:"0 20px", margin:"0 0 16px" }}>Piensa en los últimos 7 días. Es solo para ti — no hay respuestas correctas.</p>
+      <div style={{ padding:"0 20px 24px", display:"flex", flexDirection:"column", gap:14 }}>
+        {AUTOEVAL_Q.map((q,qi) => (
+          <div key={qi} style={{ background:T.card, border:"1px solid " + T.line, borderRadius:14, padding:14, position:"relative", overflow:"hidden" }}>
+            <div style={{ position:"absolute", top:0, left:0, bottom:0, width:3, background:"linear-gradient(180deg," + T.moss + "," + T.dawn + ")" }} />
+            <p style={{ fontSize:13, color:T.ink, margin:"0 0 10px", lineHeight:1.4 }}>{q}</p>
+            <div style={{ display:"flex", gap:6 }}>
+              {AUTOEVAL_OPTS.map((opt,oi) => {
+                const active = answers[qi] === oi;
+                return (
+                  <button key={oi} className="ba-btn" onClick={()=>setAnswers(a=>a.map((v,i)=>i===qi?oi:v))} style={{
+                    flex:1, fontSize:10.5, padding:"8px 2px", borderRadius:8,
+                    background: active?T.moss:T.paper, color: active?"#fff":T.slate,
+                    border:"1px solid " + (active?T.moss:T.line), fontWeight:600 }}>
+                    {opt}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+        <button className="ba-btn" disabled={!answered} onClick={()=>setDone(true)} style={{
+          padding:14, borderRadius:12, fontWeight:700, fontSize:14,
+          background: answered?T.moss:T.line, color: answered?"#fff":T.slate }}>
+          Ver mi reflexión
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function ResourceCard({ title, children }) {
+  return (
+    <div style={{ background:T.card, border:"1px solid " + T.line, borderRadius:14, padding:16, marginBottom:12, position:"relative", overflow:"hidden" }}>
+      <div style={{ position:"absolute", top:0, left:0, right:0, height:3, background:"linear-gradient(90deg," + T.dawn + "," + T.coral + ")" }} />
+      <p style={{ fontSize:13.5, fontWeight:700, color:T.ink, margin:"0 0 8px" }}>{title}</p>
+      {children}
+    </div>
+  );
+}
+
+function RecursosScreen({ goHelp }) {
+  return (
+    <div className="ba-fade ba-scroll" style={{ height:"100%", background:T.paper, overflowY:"auto" }}>
+      <ScreenHeader title="Recursos" onHelp={goHelp} />
+      <div style={{ padding:"6px 20px 24px" }}>
+        <ResourceCard title="Respiración 4-7-8">
+          <p style={{ fontSize:12.5, color:T.slate, margin:"0 0 4px" }}>Inhala 4s, sostén 7s, exhala 8s. Repite 4 veces.</p>
+          <BreathingMini />
+        </ResourceCard>
+        <ResourceCard title="Técnica 5-4-3-2-1 (anclaje)">
+          <ul style={{ fontSize:12.5, color:T.slate, paddingLeft:18, margin:0, lineHeight:1.8 }}>
+            <li>5 cosas que puedes ver</li><li>4 cosas que puedes tocar</li><li>3 cosas que puedes escuchar</li>
+            <li>2 cosas que puedes oler</li><li>1 cosa que puedes saborear</li>
+          </ul>
+        </ResourceCard>
+        <ResourceCard title="Habla con alguien">
+          <p style={{ fontSize:12.5, color:T.slate, margin:0, lineHeight:1.6 }}>
+            Si sientes que necesitas apoyo más allá de la app, conversa con un psicólogo, tutor o servicio de bienestar de tu universidad.
+            <span style={{ fontStyle:"italic" }}> (Aquí puedes agregar el número de una línea de ayuda real de tu país o de tu universidad.)</span>
+          </p>
+        </ResourceCard>
+      </div>
+    </div>
+  );
+}
+
+const BADGES = [ { days:7, label:"1 semana" }, { days:14, label:"2 semanas" }, { days:30, label:"1 mes" }, { days:60, label:"2 meses" } ];
+
+function PerfilScreen({ name, streak, goHelp, goAyuda }) {
+  return (
+    <div className="ba-fade ba-scroll" style={{ height:"100%", background:T.paper, overflowY:"auto" }}>
+      <ScreenHeader title="Perfil" onHelp={goHelp} />
+      <div style={{ padding:"6px 20px 24px" }}>
+        <div style={{ display:"flex", alignItems:"center", gap:12, background:T.card, border:"1px solid " + T.line, borderRadius:14, padding:16, marginBottom:16, position:"relative", overflow:"hidden" }}>
+          <div style={{ position:"absolute", top:0, left:0, right:0, height:3, background:"linear-gradient(90deg," + T.moss + "," + T.dawn + "," + T.coral + ")" }} />
+          <div style={{ width:46, height:46, borderRadius:"50%", background:T.moss, color:"#fff", display:"flex", alignItems:"center", justifyContent:"center", fontWeight:700, fontSize:16 }}>
+            {name.slice(0,1).toUpperCase()}
+          </div>
+          <div>
+            <p style={{ fontWeight:700, fontSize:15, color:T.ink, margin:0 }}>{name}</p>
+            <p style={{ fontSize:12, color:T.slate, margin:"2px 0 0", display:"flex", alignItems:"center", gap:4 }}>
+              <Icon name="flame" size={13} color={T.dawn} /> {streak} días de racha
+            </p>
+          </div>
+        </div>
+        <p style={{ fontSize:12.5, fontWeight:700, color:T.ink, margin:"0 0 10px" }}>Insignias</p>
+        <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10, marginBottom:16 }}>
+          {BADGES.map(b => {
+            const unlocked = streak >= b.days;
+            return (
+              <div key={b.days} style={{ display:"flex", flexDirection:"column", alignItems:"center", gap:6, padding:"14px 8px",
+                borderRadius:12, border:"1px solid " + (unlocked?T.dawn:T.line),
+                background: unlocked ? "linear-gradient(135deg," + T.dawnSoft + "," + T.dawn + "66)" : T.card }}>
+                <Icon name="award" size={20} color={unlocked?T.mossDark:T.line} />
+                <span style={{ fontSize:11, fontWeight:600, color: unlocked?T.mossDark:T.slate }}>{b.label}</span>
+              </div>
+            );
+          })}
+        </div>
+        <button className="ba-btn" onClick={goAyuda} style={{ width:"100%", padding:13, borderRadius:12, background:T.card, border:"1px solid " + T.line, color:T.ink, fontWeight:700, fontSize:13, display:"flex", alignItems:"center", justifyContent:"center", gap:8 }}>
+          <Icon name="help-circle" size={16} /> Ir a ayuda
+        </button>
+      </div>
+    </div>
+  );
+}
+
+const FAQ = [
+  { q:"¿BetAware reemplaza a un profesional?", a:"No. Es una herramienta de acompañamiento diario. Para un diagnóstico o tratamiento, siempre es mejor hablar con un psicólogo." },
+  { q:"¿Mis datos son privados?", a:"En esta versión de demostración nada se guarda fuera de tu sesión. En una versión real, esto se explicaría con claridad aquí." },
+  { q:"¿Qué pasa si rompo mi racha?", a:"Nada se pierde. El contador vuelve a empezar, pero cada intento anterior sigue contando como aprendizaje." },
+];
+
+function AyudaScreen({ back }) {
+  const [open, setOpen] = useState(null);
+  return (
+    <div className="ba-fade ba-scroll" style={{ height:"100%", background:T.paper, overflowY:"auto" }}>
+      <div style={{ display:"flex", alignItems:"center", gap:10, padding:"18px 20px 6px" }}>
+        <button className="ba-btn" onClick={back} style={{ background:"none" }}><Icon name="chevron-left" size={20} color={T.slate} /></button>
+        <h1 className="ba-display" style={{ fontSize:20, color:T.ink, margin:0 }}>Ayuda</h1>
+      </div>
+      <div style={{ padding:"10px 20px 24px" }}>
+        {FAQ.map((f,i) => (
+          <div key={i} style={{ background:T.card, border:"1px solid " + T.line, borderRadius:12, marginBottom:10, overflow:"hidden", position:"relative" }}>
+            <div style={{ position:"absolute", top:0, left:0, bottom:0, width:3, background:"linear-gradient(180deg," + T.dawn + "," + T.coral + ")" }} />
+            <button className="ba-btn" onClick={()=>setOpen(o=>o===i?null:i)} style={{ width:"100%", background:"none", padding:14, display:"flex", justifyContent:"space-between", alignItems:"center", textAlign:"left" }}>
+              <span style={{ fontSize:13, fontWeight:600, color:T.ink }}>{f.q}</span>
+              <Icon name="chevron-right" size={16} color={T.slate} />
+            </button>
+            {open===i && <p style={{ fontSize:12.5, color:T.slate, padding:"0 14px 14px", margin:0, lineHeight:1.6 }}>{f.a}</p>}
+          </div>
+        ))}
+        <div style={{ background:T.mossDark, borderRadius:12, padding:14, marginTop:6 }}>
+          <p style={{ fontSize:12.5, color:"#EAF2EE", margin:0, lineHeight:1.6 }}>
+            Si necesitas hablar con alguien ahora, contacta a un profesional de salud mental o al servicio de bienestar de tu universidad.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function BetAware() {
+  const [screen, setScreen] = useState("splash");
+  const [prevMain, setPrevMain] = useState("inicio");
+  const [name, setName] = useState("Ángel");
+  const [streak, setStreak] = useState(8);
+  const [moodToday, setMoodToday] = useState(null);
+  const [registered, setRegistered] = useState(false);
+
+  const go = (s) => { if (["inicio","autoeval","recursos","perfil"].includes(s)) setPrevMain(s); setScreen(s); };
+  const showNav = ["inicio","autoeval","recursos","perfil"].includes(screen);
+
+  let bodyEl;
+  if (screen === "splash") bodyEl = <SplashScreen onNext={()=>go("login")} />;
+  else if (screen === "login") bodyEl = <LoginScreen onLogin={()=>go("inicio")} goRegistro={()=>go("registro")} />;
+  else if (screen === "registro") bodyEl = <RegistroScreen onRegister={(n)=>{setName(n);go("inicio");}} goLogin={()=>go("login")} />;
+  else if (screen === "inicio") bodyEl = <InicioScreen name={name} streak={streak} moodToday={moodToday} setMoodToday={setMoodToday}
+      registered={registered} onRegistrar={()=>{setRegistered(true);setStreak(s=>s+(registered?0:1));}} goHelp={()=>go("ayuda")} />;
+  else if (screen === "autoeval") bodyEl = <AutoevalScreen goHelp={()=>go("ayuda")} />;
+  else if (screen === "recursos") bodyEl = <RecursosScreen goHelp={()=>go("ayuda")} />;
+  else if (screen === "perfil") bodyEl = <PerfilScreen name={name} streak={streak} goHelp={()=>go("ayuda")} goAyuda={()=>go("ayuda")} />;
+  else if (screen === "ayuda") bodyEl = <AyudaScreen back={()=>go(prevMain)} />;
+
+  return (
+    <div className="ba-root" style={{ width:"100%", display:"flex", alignItems:"center", justifyContent:"center" }}>
+      <div style={{ width:375, maxWidth:"100vw", height:"min(720px, 100vh)", background:T.paper, borderRadius:window.innerWidth<=420?0:40, overflow:"hidden",
+        border: window.innerWidth<=420 ? "none" : "8px solid " + T.ink, display:"flex", flexDirection:"column", position:"relative",
+        boxShadow: window.innerWidth<=420 ? "none" : "0 20px 50px rgba(20,30,25,0.25)" }}>
+        {screen !== "splash" && <StatusBar />}
+        <div style={{ flex:1, minHeight:0 }}>{bodyEl}</div>
+        {showNav && <BottomNav screen={screen} go={go} />}
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<BetAware />);
+</script>
+
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
